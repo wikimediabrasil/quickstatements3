@@ -226,5 +226,6 @@
     "batch-button-rerun": "Rerun",
     "batch-button-restart": "Restart",
     "batch-button-download-report": "Download report",
-    "login-token-expired": "Your Wikimedia authentication has expired. This is completely normal and it happens for security reasons. Please, log in again."
+    "login-token-expired": "Your Wikimedia authentication has expired. This is completely normal and it happens for security reasons. Please, log in again.",
+    "batchcommand-py-error-placeholder-not-evaluated": "Placeholder could not be evaluated."
 }
