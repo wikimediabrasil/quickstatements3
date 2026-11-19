@@ -684,6 +684,36 @@ class ProcessingTests(TestCase):
             self.assertEqual(command.status, BatchCommand.STATUS_DONE)
 
     @requests_mock.Mocker()
+    def test_last_after_combined_creation(self, mocker):
+        """
+        A combined creation is sent by the last command of its group, not by
+        CREATE. A later LAST command that is not in that group must still use
+        the created entity.
+        """
+        self.api_mocker.is_autoconfirmed(mocker)
+        self.api_mocker.wikidata_property_data_types(mocker)
+        self.api_mocker.create_item(mocker, "Q123")
+        self.api_mocker.item_empty(mocker, "Q123")
+        self.api_mocker.item_empty(mocker, "Q1")
+        self.api_mocker.add_statement_successful(mocker, "Q123", {"id": "Q123$abcdef"})
+        self.api_mocker.add_statement_successful(mocker, "Q1", {"id": "Q1$abcdef"})
+        self.api_mocker.property_data_type(mocker, "P11", "string")
+        raw = """
+        CREATE
+        LAST|P11|"combined with the creation"
+        Q1|P11|"other entity, ends the group"
+        LAST|P11|"after the group"
+        """
+        batch = self.parse(raw)
+        batch.combine_commands = True
+        batch.run()
+        commands = batch.commands()
+        self.assertEqual(batch.status, Batch.STATUS_DONE)
+        self.assertEqual(commands[1].response_id, "Q123")
+        self.assertEqual(commands[3].status, BatchCommand.STATUS_DONE)
+        self.assertEqual(commands[3].entity_id, "Q123")
+
+    @requests_mock.Mocker()
     def test_combine_failed_data_type_should_fail(self, mocker):
         self.api_mocker.is_autoconfirmed(mocker)
         self.api_mocker.wikidata_property_data_types(mocker)
