@@ -36,9 +36,9 @@ class QsRetry(Retry):
         retry_after = response.headers.get('Retry-After')
         db_lag = response.headers.get('X-Database-Lag')
         if retry_after:
-            logger.debug(f"request at {response.url} | Retry-After header: {retry_after}")
+            logger.info(f"request at {response.url} | Retry-After header: {retry_after}")
         if db_lag:
-            logger.debug(f"request at {response.url} | X-Database-Lag header: {db_lag}")
+            logger.info(f"request at {response.url} | X-Database-Lag header: {db_lag}")
         # urllib3 HTTPResponse (status) and requests.Response (status_code)
         status = getattr(response, 'status', getattr(response, 'status_code', None))
         # 1. Retry-After
@@ -48,7 +48,7 @@ class QsRetry(Retry):
             except (TypeError, ValueError):
                 retry_after = 5
             if retry_after > 300:
-                logger.debug(f"request at {response.url} | Retry-After bigger than 5 minutes: {retry_after}")
+                logger.warning(f"request at {response.url} | Retry-After bigger than 5 minutes: {retry_after}")
             return retry_after
         # 2. status 429 defaults to 5 seconds
         if status == 429:
