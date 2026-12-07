@@ -24,6 +24,7 @@ dependencies = [
     "polib",
     "drf-spectacular",
     "drf-spectacular-sidecar",
+    "tzdata",
 ]
 
 [project.optional-dependencies]
