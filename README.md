@@ -82,6 +82,18 @@ If you want to modify configurations, copy `.env.sample` into `.env` and modify 
 
 By default, QuickStatements 3.0 will target <https://test.wikidata.org/> as its default Wikibase.
 
+### Running without Docker
+
+If `DB_HOST` is not set, a local SQLite database (`src/db.sqlite3`) is used instead of MariaDB, and with `QSTS_DEBUG=True` a development secret key is used when `DJANGO_SECRET_KEY` is not set. To run the tests:
+
+```bash
+pip install -e ".[dev]"
+cd src
+pytest
+```
+
+`mysqlclient` is still installed as a dependency, so building it needs the MariaDB client headers (see the `MYSQLCLIENT_*` variables in `.env.sample`).
+
 To authenticate it locally, you will need to use the developer access. Request an access token at <https://api.wikimedia.org/wiki/Special:AppManagement>, click on "Create key". You should ask for a **Personal API token**, allow it to create and edit items and save. Copy the **Access token**. The access token can be used on <http://localhost:8000/auth/login/dev/> to log in.
 
 ### Admin access 

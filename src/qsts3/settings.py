@@ -25,11 +25,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("QSTS_DEBUG") == "True"
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# The fallback key is only used in debug mode, so production must set DJANGO_SECRET_KEY.
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
+    "django-insecure-local-development-only" if DEBUG else None
+)
 
 ALLOWED_HOSTS = ["qs-dev.toolforge.org", "localhost"]
 CSRF_TRUSTED_ORIGINS = ["http://localhost:8000", "https://qs-dev.toolforge.org/"]
@@ -91,23 +94,35 @@ WSGI_APPLICATION = "qsts3.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 
-# MariaDB setup
-DATABASES = {
-    "default": {
-        "ENGINE": os.getenv("DB_ENGINE", "django.db.backends.mysql"),
-        "NAME": os.getenv("DB_NAME", "quickstatements"),
-        "USER": os.getenv("DB_USER", "quickstatements"),
-        "PASSWORD": os.getenv("DB_PASSWORD"),
-        "HOST": os.getenv("DB_HOST", "mariadb"),
-        "PORT": os.getenv("DB_PORT", 3306),
-        "OPTIONS": {
-            "charset": "utf8mb4",
+# MariaDB is used when DB_HOST is set (Docker, CI, Toolforge).
+# Without DB_HOST, a local SQLite file is used, so tests and runserver work without a database server.
+if os.getenv("DB_HOST"):
+    DATABASES = {
+        "default": {
+            "ENGINE": os.getenv("DB_ENGINE", "django.db.backends.mysql"),
+            "NAME": os.getenv("DB_NAME", "quickstatements"),
+            "USER": os.getenv("DB_USER", "quickstatements"),
+            "PASSWORD": os.getenv("DB_PASSWORD"),
+            "HOST": os.getenv("DB_HOST"),
+            "PORT": os.getenv("DB_PORT", 3306),
+            "OPTIONS": {
+                "charset": "utf8mb4",
+            },
+            "TEST": {
+                "MIGRATE": False,
+            },
         },
-        "TEST": {
-            "MIGRATE": False,
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": os.getenv("DB_NAME", BASE_DIR / "db.sqlite3"),
+            "TEST": {
+                "MIGRATE": False,
+            },
         },
-    },
-}
+    }
 
 
 # Password validation
