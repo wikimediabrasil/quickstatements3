@@ -170,3 +170,21 @@ If you want to use QuickStatements for a deploy that is completely independent f
 8. Logs are at `~/uwsgi.log`
 
 > **Note**: When using `toolforge webservice` or `webservice` commands, the specified commands run in a separate container. Alternatively, you can execute `webservice python3.11 shell` to run the bootstrap, migrate, and collectstatic commands interactively within a single container, reserving the (re)start step for a separate execution.
+
+### Buildpack image (experimental)
+
+The repository can also be built as a container image with
+[Cloud Native Buildpacks](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Building_container_images),
+the way Toolforge Build Service builds images. The deployment above doesn't use it yet; CI builds and smoke-tests it on every pull request.
+
+The image is defined by `Procfile` (processes `web`, `worker` and `migrate`), `.python-version` and `uv.lock`, which pins every dependency resolved from `pyproject.toml`. After changing dependencies in `pyproject.toml`, run [`uv lock`](https://docs.astral.sh/uv/) and commit the updated `uv.lock`; CI fails if the two don't match. To build it locally with [pack](https://buildpacks.io/docs/for-platform-operators/how-to/integrate-ci/pack/):
+
+```bash
+pack build quickstatements3 --builder tools-harbor.wmcloud.org/toolforge/heroku-builder:24_20261119
+```
+
+Each process runs with `--entrypoint <process>`, configured through the same environment variables as above, for example:
+
+```bash
+docker run --rm -e PORT=8000 -p 8000:8000 --env-file my.env --entrypoint web quickstatements3
+```

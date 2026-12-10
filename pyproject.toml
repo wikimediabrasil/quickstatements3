@@ -23,6 +23,8 @@ dependencies = [
     "drf-spectacular",
     "drf-spectacular-sidecar",
     "tzdata",
+    "gunicorn==27.0.1",  # WSGI server for the buildpack image.
+    "whitenoise==6.12.0",  # Serves static files in the buildpack image.
 ]
 
 [project.optional-dependencies]
