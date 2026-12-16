@@ -836,24 +836,21 @@ class TestV1ParserCommand(TestCase):
         # next placeholder swallowed the rest of the block and the command
         # failed with `Invalid value`.
         parser = V1CommandParser()
+        title = '"Soll ich meines Bruders Hüter sein?" Der Aspekt der gespaltenen Nation'
         commands = list(
             parser.parse(
                 'CREATE\n'
-                'LAST|Lmul|""Weibliche Polizei"\n'
-                'LAST|P1476|und:""Weibliche Polizei"|S854|"https://example.org/report"\n'
+                f'LAST|Lmul|"{title}"\n'
+                f'LAST|P1476|und:"{title}"|S854|"https://example.org/report"\n'
             )
         )
         self.assertEqual(len(commands), 3)
         self.assertEqual(
             [c.status for c in commands], [BatchCommand.STATUS_INITIAL] * 3
         )
-        self.assertEqual(commands[1].raw, 'LAST\tLmul\t""Weibliche Polizei"')
-        self.assertEqual(
-            commands[1].json["value"]["value"], '"Weibliche Polizei'
-        )
-        self.assertEqual(
-            commands[2].json["value"]["value"]["text"], '"Weibliche Polizei'
-        )
+        self.assertEqual(commands[1].raw, f'LAST\tLmul\t"{title}"')
+        self.assertEqual(commands[1].json["value"]["value"], title)
+        self.assertEqual(commands[2].json["value"]["value"]["text"], title)
 
     def test_v1_pipe_in_comments(self):
         parser = V1CommandParser()
