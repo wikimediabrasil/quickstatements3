@@ -852,6 +852,13 @@ class TestV1ParserCommand(TestCase):
         self.assertEqual(commands[1].json["value"]["value"], title)
         self.assertEqual(commands[2].json["value"]["value"]["text"], title)
 
+    def test_v1_quoted_value_with_pipe_before_summary(self):
+        parser = V1CommandParser()
+        command = next(parser.parse('Q42|P1476|en:"The|Hobbit" /* title with | pipe */'))
+        self.assertEqual(command.status, BatchCommand.STATUS_INITIAL)
+        self.assertEqual(command.json["value"]["value"]["text"], "The|Hobbit")
+        self.assertEqual(command.user_summary, "title with | pipe")
+
     def test_v1_pipe_in_comments(self):
         parser = V1CommandParser()
         raw = next(parser.parse('CREATE /* This is a comment with | pipe. */')).raw
