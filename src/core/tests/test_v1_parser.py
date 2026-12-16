@@ -830,6 +830,31 @@ class TestV1ParserCommand(TestCase):
             'Q123\tP1\t"this is a string without a"\tpipe"',
         )
 
+    def test_v1_quoted_values_containing_double_quotes(self):
+        # A value that starts with a double quote used to break the placeholder
+        # pre-pass: the leading `""` was matched as an empty quoted string, the
+        # next placeholder swallowed the rest of the block and the command
+        # failed with `Invalid value`.
+        parser = V1CommandParser()
+        commands = list(
+            parser.parse(
+                'CREATE\n'
+                'LAST|Lmul|""Weibliche Polizei"\n'
+                'LAST|P1476|und:""Weibliche Polizei"|S854|"https://example.org/report"\n'
+            )
+        )
+        self.assertEqual(len(commands), 3)
+        self.assertEqual(
+            [c.status for c in commands], [BatchCommand.STATUS_INITIAL] * 3
+        )
+        self.assertEqual(commands[1].raw, 'LAST\tLmul\t""Weibliche Polizei"')
+        self.assertEqual(
+            commands[1].json["value"]["value"], '"Weibliche Polizei'
+        )
+        self.assertEqual(
+            commands[2].json["value"]["value"]["text"], '"Weibliche Polizei'
+        )
+
     def test_v1_pipe_in_comments(self):
         parser = V1CommandParser()
         raw = next(parser.parse('CREATE /* This is a comment with | pipe. */')).raw
