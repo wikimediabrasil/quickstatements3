@@ -66,6 +66,8 @@ jobs:
             become qs-dev rm -rf ./www/python/src/locale
             become qs-dev mv ./locale ./www/python/src/locale
             become qs-dev kubectl delete pods -n tool-qs-dev -l app.kubernetes.io/component=webservice-interactive
+            become qs-dev echo "-I/usr/include/mariadb/" | become qs-dev toolforge envvars create MYSQLCLIENT_CFLAGS
+            become qs-dev echo "-L/usr/lib/x86_64-linux-gnu/ -lmariadb" | become qs-dev toolforge envvars create MYSQLCLIENT_LDFLAGS
             become qs-dev webservice --mem 512Mi python3.11 shell -- webservice-python-bootstrap
             become qs-dev webservice --mem 512Mi python3.11 shell -- ./www/python/venv/bin/pip install ./www/python
             become qs-dev webservice --mem 512Mi python3.11 shell -- ./www/python/venv/bin/python ./www/python/src/manage.py migrate
