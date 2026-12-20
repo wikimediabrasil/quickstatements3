@@ -84,6 +84,14 @@ By default, QuickStatements 3.0 will target <https://test.wikidata.org/> as its 
 
 To authenticate it locally, you will need to use the developer access. Request an access token at <https://api.wikimedia.org/wiki/Special:AppManagement>, click on "Create key". You should ask for a **Personal API token**, allow it to create and edit items and save. Copy the **Access token**. The access token can be used on <http://localhost:8000/auth/login/dev/> to log in.
 
+### Running the tests
+
+```bash
+make test
+```
+
+This starts MariaDB if needed and runs `pytest` in the `app` container, so the rest of the stack doesn't have to be running. Pass pytest arguments with `ARGS`, for example `make test ARGS="-k batch"`.
+
 ### Admin access 
 
 After logging in, you can give your user access to the admin panel at <http://localhost:8000/admin/> by running:

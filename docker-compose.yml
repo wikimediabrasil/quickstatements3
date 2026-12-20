@@ -20,7 +20,8 @@ x-application-service: &application-service
     OAUTH_AUTHORIZATION_SERVER: ${OAUTH_AUTHORIZATION_SERVER:-https://test.wikidata.org}
     DEFAULT_WIKIBASE_URL: ${DEFAULT_WIKIBASE_URL:-https://test.wikidata.org}
   env_file:
-    - ./.env
+    - path: ./.env
+      required: false
   volumes:
     - ./src:/root/www/python/src
     - ./translations:/root/www/python/translations
