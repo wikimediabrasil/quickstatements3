@@ -1208,7 +1208,7 @@ class ViewsTest(TestCase):
         )
         self.assertInRes("""[<a href="/batches/wikiuser/">""", response)
         self.assertInRes(
-            f"""<a href="https://editgroups.toolforge.org/b/QSv3/{pk}">""", response
+            f"""<a href="https://editgroups.toolforge.org/b/QSv3/{pk}/">""", response
         )
         batch.run()
         response = self.client.get(f"/batch/{pk}/")
@@ -1219,7 +1219,7 @@ class ViewsTest(TestCase):
             response,
         )
         self.assertInRes(
-            f"""<a href="https://editgroups.toolforge.org/b/QSv3/{pk}">""", response
+            f"""<a href="https://editgroups.toolforge.org/b/QSv3/{pk}/">""", response
         )
 
     @requests_mock.Mocker()

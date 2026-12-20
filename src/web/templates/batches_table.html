@@ -41,7 +41,7 @@
         <td>
           <a href="{% url 'batch' pk=batch.pk %}">{% translate 'View' context 'batches-view' %}</a><br>
           {% if batch.wikibase.has_discussion_links %}
-          <a href="https://editgroups.toolforge.org/b/QSv3/{{batch.pk}}">{% translate 'Revert / Discuss' context 'batches-revert-discuss' %}</a>
+          <a href="https://editgroups.toolforge.org/b/QSv3/{{batch.pk}}/">{% translate 'Revert / Discuss' context 'batches-revert-discuss' %}</a>
           {% endif %}
         </td>
       </tr>

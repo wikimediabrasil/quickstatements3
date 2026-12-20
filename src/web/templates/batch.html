@@ -19,7 +19,7 @@
     {% translate 'Created by' context 'batch-created-by' %}
     <a href="https://www.wikidata.org/wiki/User:{{batch.user}}">{{ batch.user }}</a>
     [<a href="{% url 'last_batches_by_user' user=batch.user %}">{% translate 'View batches' context 'batch-view-batches' %}</a>]
-    [<a href="https://editgroups.toolforge.org/b/QSv3/{{batch.pk}}">{% translate 'Revert / Discuss' context 'batch-revert-discuss' %}</a>]
+    [<a href="https://editgroups.toolforge.org/b/QSv3/{{batch.pk}}/">{% translate 'Revert / Discuss' context 'batch-revert-discuss' %}</a>]
   </p>
 </hgroup>
 </div>

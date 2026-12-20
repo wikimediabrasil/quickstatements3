@@ -159,15 +159,20 @@ If you want to use QuickStatements for a deploy that is completely independent f
 3. Update `uwsgi.ini` with the tool name (in this case, it's `qs-dev`)
 4. Create the environment variables file at `~/www/python/src/.env` with `install -m 600 /dev/null ~/www/python/src/.env` so that only your user can read it.
 5. Create a database as in [Toolforge documentation](https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB#Steps_to_create_a_user_database).
-6. Initialize your webservice environment, database tables and static directory with:
+6. Create the environment variables required to build the `mysqlclient` driver:
+   ```bash
+   echo "-I/usr/include/mariadb/" | toolforge envvars create MYSQLCLIENT_CFLAGS
+   echo "-L/usr/lib/x86_64-linux-gnu/ -lmariadb" | toolforge envvars create MYSQLCLIENT_LDFLAGS
+   ```
+7. Initialize your webservice environment, database tables and static directory with:
    ```bash
    webservice python3.11 shell -- webservice-python-bootstrap
    webservice python3.11 shell -- ./www/python/venv/bin/pip install ./www/python
    webservice python3.11 shell -- ./www/python/venv/bin/python ./www/python/src/manage.py migrate
    webservice python3.11 shell -- ./www/python/venv/bin/python ./www/python/src/manage.py collectstatic --noinput
    ```
-7. Start your webservice: `webservice python3.11 start`
-8. Logs are at `~/uwsgi.log`
+8. Start your webservice: `webservice python3.11 start`
+9. Logs are at `~/uwsgi.log`
 
 > **Note**: When using `toolforge webservice` or `webservice` commands, the specified commands run in a separate container. Alternatively, you can execute `webservice python3.11 shell` to run the bootstrap, migrate, and collectstatic commands interactively within a single container, reserving the (re)start step for a separate execution.
 
