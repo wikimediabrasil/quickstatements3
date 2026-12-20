@@ -28,7 +28,7 @@ x-application-service: &application-service
 
 services:
   mariadb:
-    image: mariadb:11.7.2
+    image: mariadb:10.6
     environment:
       MARIADB_DATABASE: ${DB_NAME:-quickstatements}
       MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-quickstatements_pass}
