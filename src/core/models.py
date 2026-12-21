@@ -646,6 +646,12 @@ class Batch(models.Model):
                 if self.is_stopped:
                     # The status changed, so we have to stop
                     return
+                # Before continuing, let's check the lag
+                wait = client.maxlag_wait_seconds()
+                if wait > 0:
+                    self.pause_for_maxlag(wait)
+                    # check again for stop, then retry the same command
+                    continue
                 try:
                     upcoming = next(iterator)
                 except StopIteration:
@@ -679,6 +685,10 @@ class Batch(models.Model):
         self.message = f"Batch started processing at {datetime.now()}"
         self.status = self.STATUS_RUNNING
         self.save()
+
+    def pause_for_maxlag(self, seconds):
+        logger.info(f"[{self}] servers lagged, pausing {seconds:.0f}s...")
+        time.sleep(seconds)
 
     def finish(self):
         logger.info(f"[{self}] finished")
