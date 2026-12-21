@@ -66,3 +66,83 @@ jobs:
       run: |
          cd src
          pytest
+
+  # Builds the app the way Toolforge Build Service would (Cloud Native
+  # Buildpacks with Toolforge's builder) and smoke-tests the resulting image.
+  # This runs alongside the current deployment and doesn't change it.
+  buildpack-image:
+    runs-on: ubuntu-latest
+
+    env:
+      BUILDER: tools-harbor.wmcloud.org/toolforge/heroku-builder:24_20261119
+      IMAGE: quickstatements3:ci
+
+    services:
+      mariadb:
+        image: mariadb:11.7.2
+        env:
+          MARIADB_DATABASE: quickstatements
+          MARIADB_ROOT_PASSWORD: quickstatements_pass
+        ports:
+          - 3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=3
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v10.4.2
+
+    - name: Check that uv.lock matches pyproject.toml
+      run: uv lock --check
+
+    - name: Set up pack
+      uses: buildpacks/github-actions/setup-pack@v6.2.5
+      with:
+        pack-version: 0.40.11
+
+    - name: Build image
+      run: pack build "$IMAGE" --builder "$BUILDER" --pull-policy if-not-present
+
+    - name: Write runtime environment
+      run: |
+        cat > app.env <<ENV
+        DB_HOST=127.0.0.1
+        DB_PORT=${{ job.services.mariadb.ports[3306] }}
+        DB_NAME=quickstatements
+        DB_USER=root
+        DB_PASSWORD=quickstatements_pass
+        DJANGO_SECRET_KEY=dummysecretkey123
+        OAUTH_CLIENT_ID=dummyoauthclientid
+        OAUTH_CLIENT_SECRET=dummyoauthclientsecret
+        PORT=8000
+        ENV
+
+    - name: Run migrations
+      run: docker run --rm --network host --env-file app.env --entrypoint migrate "$IMAGE"
+
+    - name: Start web and worker processes
+      run: |
+        docker run -d --name web --network host --env-file app.env --entrypoint web "$IMAGE"
+        docker run -d --name worker --network host --env-file app.env --entrypoint worker "$IMAGE"
+
+    - name: Smoke test
+      run: |
+        for i in $(seq 1 30); do
+          curl -sf -o /dev/null http://localhost:8000/ && break
+          sleep 2
+        done
+        curl -sf -o /dev/null -w "GET / -> %{http_code}\n" http://localhost:8000/
+        curl -sf -o /dev/null -w "GET static -> %{http_code}\n" http://localhost:8000/static/pico.jade.min.css
+        test "$(docker inspect -f '{{.State.Running}}' worker)" = true
+
+    - name: Show container logs
+      if: always()
+      run: |
+        docker logs web || true
+        docker logs worker || true
