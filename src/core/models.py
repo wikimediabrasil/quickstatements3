@@ -208,7 +208,30 @@ class Client:
         logger.info(f"maxlag: {error.get('info')}")
         retry_after = int(response.headers.get("Retry-After", 0))
         return True, max(retry_after, self.MAXLAG_MIN_WAIT)
-    
+
+    # It is not necessary for every command of every user to check maxlag, and that would create extra load by asking
+    # if there is load on the servers. So we will implement a cache.
+
+    MAXLAG_CACHE_KEY = "qs3_maxlag_until"
+    MAXLAG_CHECK_INTERVAL = 30
+    MAXLAG_MAX_WAIT = 60
+
+    def maxlag_wait_seconds(self):
+        """
+        Checks and returns how any seconds we should wait before the next edit try.
+        The answer for this request is kept in the Django cache, which all the user threads on send_batches share.
+        """
+        until = django_cache.get(self.MAXLAG_CACHE_KEY)
+
+        # If there is no cache key, make the Action API request and put the limit it in cache.
+        if until is None:
+            lagged, wait = self.check_maxlag()
+            until = time.time() + wait if lagged else 0
+            timeout = wait if lagged else self.MAXLAG_CHECK_INTERVAL
+            django_cache.set(self.MAXLAG_CACHE_KEY, until, timeout)
+
+        return min(max(until - time.time(), 0), self.MAXLAG_MAX_WAIT)
+
     # ---
     # Auth
     # ---
