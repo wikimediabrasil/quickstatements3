@@ -178,6 +178,60 @@ class Client:
             j = response.json()
             raise ServerError(j)
 
+    MAXLAG = 5
+    MAXLAG_MIN_WAIT = 30
+
+    def check_maxlag(self):
+        """
+        This function implements a cheap Action API request, to which we can get a status on the servers lag, because
+        Wikibase REST API seems to ignore the maxlag parameter. This is put in place to address the discussion on
+        Wikidata and on Phabricator (https://phabricator.wikimedia.org/T359602).
+
+        Returns a tuple (lagged, seconds_to_wait).
+        """
+
+        # Submit the request, and if it fails, the server has a problem, and everything should halt anyway
+        try:
+            _data = {"action": "query", "format": "json", "maxlag": self.MAXLAG}
+            _headers = {"User-Agent": "QuickStatements 3.0/<tecnologia@wmnobrasil.org>"}
+            response = requests.post(self.action_api_url, data=_data, headers=_headers, timeout=self.TIMEOUT)
+            error = response.json().get("error", {})
+        except (requests.RequestException, ValueError):
+            logger.warning("Maxlag check failed, waiting...")
+            return True, self.MAXLAG_MIN_WAIT
+
+        # Case 1: The error is not maxlag, so relay the information
+        if error.get("code") != "maxlag":
+            return False, 0
+
+        # Case 2: The error is maxlag, so log the information, and return the tuple
+        logger.info(f"maxlag: {error.get('info')}")
+        retry_after = int(response.headers.get("Retry-After", 0))
+        return True, max(retry_after, self.MAXLAG_MIN_WAIT)
+
+    # It is not necessary for every command of every user to check maxlag, and that would create extra load by asking
+    # if there is load on the servers. So we will implement a cache.
+
+    MAXLAG_CACHE_KEY = "qs3_maxlag_until"
+    MAXLAG_CHECK_INTERVAL = 30
+    MAXLAG_MAX_WAIT = 60
+
+    def maxlag_wait_seconds(self):
+        """
+        Checks and returns how any seconds we should wait before the next edit try.
+        The answer for this request is kept in the Django cache, which all the user threads on send_batches share.
+        """
+        until = django_cache.get(self.MAXLAG_CACHE_KEY)
+
+        # If there is no cache key, make the Action API request and put the limit it in cache.
+        if until is None:
+            lagged, wait = self.check_maxlag()
+            until = time.time() + wait if lagged else 0
+            timeout = wait if lagged else self.MAXLAG_CHECK_INTERVAL
+            django_cache.set(self.MAXLAG_CACHE_KEY, until, timeout)
+
+        return min(max(until - time.time(), 0), self.MAXLAG_MAX_WAIT)
+
     # ---
     # Auth
     # ---
@@ -516,6 +570,7 @@ class Batch(models.Model):
     STATUS_INITIAL = 1
     STATUS_RUNNING = 2
     STATUS_DONE = 3
+    MAXLAG_PAUSE_PREFIX = "Paused by server lag at"
 
     STATUS_CHOICES = (
         (STATUS_STOPPED, pgettext_lazy("batch-py-status-stopped", "Stopped")),
@@ -592,6 +647,15 @@ class Batch(models.Model):
                 if self.is_stopped:
                     # The status changed, so we have to stop
                     return
+                # Before continuing, let's check the lag
+                wait = client.maxlag_wait_seconds()
+                if wait > 0:
+                    self.pause_for_maxlag(wait)
+                    # check again for stop, then retry the same command
+                    continue
+                # Clear the message when the lag ends
+                if self.is_paused_by_maxlag:
+                    self.resume_after_maxlag()
                 try:
                     upcoming = next(iterator)
                 except StopIteration:
@@ -625,6 +689,19 @@ class Batch(models.Model):
         self.message = f"Batch started processing at {datetime.now()}"
         self.status = self.STATUS_RUNNING
         self.save()
+
+    def pause_for_maxlag(self, seconds):
+        logger.info(f"[{self}] servers lagged, pausing {seconds:.0f}s...")
+        self.message = (f"{self.MAXLAG_PAUSE_PREFIX} {datetime.now()}. The batch will resume automatically.")
+
+        # update_fields: do not overwrite a stop made by the user meanwhile
+        self.save(update_fields=["message"])
+        time.sleep(seconds)
+
+    def resume_after_maxlag(self):
+        logger.info(f"[{self}] servers recovered, resuming...")
+        self.message = f"Batch resumed processing at {datetime.now()}"
+        self.save(update_fields=["message"])
 
     def finish(self):
         logger.info(f"[{self}] finished")
@@ -697,6 +774,10 @@ class Batch(models.Model):
     @property
     def is_stopped(self):
         return self.status == Batch.STATUS_STOPPED
+
+    @property
+    def is_paused_by_maxlag(self):
+        return (self.message or "").startswith(self.MAXLAG_PAUSE_PREFIX)
 
     @property
     def is_initial(self):

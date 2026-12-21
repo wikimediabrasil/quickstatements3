@@ -90,6 +90,7 @@
 	"batch-summary-done": "Individual command status code displayed in batch status bar",
 	"batch-summary-errors": "Individual command status code displayed in batch status bar",
 	"batch-summary-this-batch": "Notice about batch being able to be blocked",
+	"batch-summary-paused-maxlag": "Notice shown while the batch is paused because the Wikidata servers are lagged (maxlag)",
 	"batches-quickstatements-last-batches": "Page title",
 	"batches-last-batches": "Button to see last batches",
 	"batches-from": "from",

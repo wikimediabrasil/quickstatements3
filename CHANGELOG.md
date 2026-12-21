@@ -3,6 +3,9 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## Unreleased
+ - Batches now respect the server `maxlag`, checked through the action API because
+   the REST API ignores it. While the servers are lagged, batches pause and resume
+   automatically, and the batch page shows a notice.
 
 ### Added
  - `DEFAULT_WIKIBASE_URL` environment variables to set the wikibase (Default: 'https://wikidata.org')

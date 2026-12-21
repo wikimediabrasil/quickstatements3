@@ -85,6 +85,7 @@
     "batch-summary-done": "DONE",
     "batch-summary-errors": "ERRORS",
     "batch-summary-this-batch": "This batch will be blocked if a command fails.",
+    "batch-summary-paused-maxlag": "Paused: the Wikidata servers are lagged. This batch will resume automatically.",
     "batches-quickstatements-last-batches": "QuickStatements 3.0 - Last batches",
     "batches-last-batches": "Last batches",
     "batches-from": "from",
