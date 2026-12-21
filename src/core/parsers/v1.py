@@ -418,7 +418,11 @@ class V1CommandParser(BaseParser):
         placeholder = "___QSTS3_PLACEHOLDER___"
 
         # Regex to match quoted strings and comments/summaries
-        quoted_pattern = r'("("")?)(?:\\.|[^\\])*?\1|\/\*.*?\*\/'
+        quoted_pattern = (
+            r'"""(?:\\.|[^\\])*?"""(?=\s*(?:$|[|\n\t]))'
+            r'|"(?:\\.|[^\\])*?"(?=\s*(?:$|[|\n\t]))'
+            r'|/\*.*?\*/'
+        )
         placeholders = []
 
         def replace_with_placeholder(match):

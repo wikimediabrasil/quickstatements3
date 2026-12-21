@@ -830,6 +830,35 @@ class TestV1ParserCommand(TestCase):
             'Q123\tP1\t"this is a string without a"\tpipe"',
         )
 
+    def test_v1_quoted_values_containing_double_quotes(self):
+        # A value that starts with a double quote used to break the placeholder
+        # pre-pass: the leading `""` was matched as an empty quoted string, the
+        # next placeholder swallowed the rest of the block and the command
+        # failed with `Invalid value`.
+        parser = V1CommandParser()
+        title = '"Soll ich meines Bruders Hüter sein?" Der Aspekt der gespaltenen Nation'
+        commands = list(
+            parser.parse(
+                'CREATE\n'
+                f'LAST|Lmul|"{title}"\n'
+                f'LAST|P1476|und:"{title}"|S854|"https://example.org/report"\n'
+            )
+        )
+        self.assertEqual(len(commands), 3)
+        self.assertEqual(
+            [c.status for c in commands], [BatchCommand.STATUS_INITIAL] * 3
+        )
+        self.assertEqual(commands[1].raw, f'LAST\tLmul\t"{title}"')
+        self.assertEqual(commands[1].json["value"]["value"], title)
+        self.assertEqual(commands[2].json["value"]["value"]["text"], title)
+
+    def test_v1_quoted_value_with_pipe_before_summary(self):
+        parser = V1CommandParser()
+        command = next(parser.parse('Q42|P1476|en:"The|Hobbit" /* title with | pipe */'))
+        self.assertEqual(command.status, BatchCommand.STATUS_INITIAL)
+        self.assertEqual(command.json["value"]["value"]["text"], "The|Hobbit")
+        self.assertEqual(command.user_summary, "title with | pipe")
+
     def test_v1_pipe_in_comments(self):
         parser = V1CommandParser()
         raw = next(parser.parse('CREATE /* This is a comment with | pipe. */')).raw
