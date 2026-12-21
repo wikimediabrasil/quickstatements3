@@ -1,20 +1,20 @@
 build:
-	docker-compose build
+	docker compose build
 
 run:
-	docker-compose up -d
+	docker compose up -d
 
 shell:
-	docker-compose exec app bash
+	docker compose exec app bash
 
 watch:
-	docker-compose logs -f app
+	docker compose logs -f app
 
 test:
-	docker-compose exec app pytest
+	docker compose run --rm app pytest $(ARGS)
 
 integration:
-	docker-compose exec app django-admin test integration
+	docker compose exec app django-admin test integration
 
 clean:
-	docker-compose down -v
+	docker compose down -v
