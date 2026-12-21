@@ -570,6 +570,7 @@ class Batch(models.Model):
     STATUS_INITIAL = 1
     STATUS_RUNNING = 2
     STATUS_DONE = 3
+    MAXLAG_PAUSE_PREFIX = "Paused by server lag at"
 
     STATUS_CHOICES = (
         (STATUS_STOPPED, pgettext_lazy("batch-py-status-stopped", "Stopped")),
@@ -652,6 +653,9 @@ class Batch(models.Model):
                     self.pause_for_maxlag(wait)
                     # check again for stop, then retry the same command
                     continue
+                # Clear the message when the lag ends
+                if self.is_paused_by_maxlag:
+                    self.resume_after_maxlag()
                 try:
                     upcoming = next(iterator)
                 except StopIteration:
@@ -688,7 +692,16 @@ class Batch(models.Model):
 
     def pause_for_maxlag(self, seconds):
         logger.info(f"[{self}] servers lagged, pausing {seconds:.0f}s...")
+        self.message = (f"{self.MAXLAG_PAUSE_PREFIX} {datetime.now()}. The batch will resume automatically.")
+
+        # update_fields: do not overwrite a stop made by the user meanwhile
+        self.save(update_fields=["message"])
         time.sleep(seconds)
+
+    def resume_after_maxlag(self):
+        logger.info(f"[{self}] servers recovered, resuming...")
+        self.message = f"Batch resumed processing at {datetime.now()}"
+        self.save(update_fields=["message"])
 
     def finish(self):
         logger.info(f"[{self}] finished")
@@ -761,6 +774,10 @@ class Batch(models.Model):
     @property
     def is_stopped(self):
         return self.status == Batch.STATUS_STOPPED
+
+    @property
+    def is_paused_by_maxlag(self):
+        return (self.message or "").startswith(self.MAXLAG_PAUSE_PREFIX)
 
     @property
     def is_initial(self):

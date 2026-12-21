@@ -101,3 +101,28 @@ class MaxlagBatchTests(TestCase):
         batch.refresh_from_db()
         self.assertEqual(batch.status, Batch.STATUS_STOPPED)
         self.assertEqual(batch.commands()[0].status, BatchCommand.STATUS_INITIAL)
+
+    def make_batch(self):
+        return BatchFactory.load_from_parser(V1CommandParser(), "Test", "user", "Q1234|P65|32", wikibase=self.api_mocker.wikibase)
+
+    def test_pause_message_does_not_overwrite_stop(self):
+        batch = self.make_batch()
+        Batch.objects.filter(pk=batch.pk).update(status=Batch.STATUS_STOPPED)
+
+        with mock.patch("core.models.time.sleep") as sleep:
+            batch.pause_for_maxlag(40)
+
+        sleep.assert_called_once_with(40)
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, Batch.STATUS_STOPPED)
+        self.assertTrue(batch.is_paused_by_maxlag)
+
+    def test_resume_clears_paused_flag(self):
+        batch = self.make_batch()
+        with mock.patch("core.models.time.sleep"):
+            batch.pause_for_maxlag(40)
+        self.assertTrue(batch.is_paused_by_maxlag)
+
+        batch.resume_after_maxlag()
+        batch.refresh_from_db()
+        self.assertFalse(batch.is_paused_by_maxlag)

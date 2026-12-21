@@ -41,6 +41,13 @@
     </small>
     {% endif %}
   </div>
+  {% if batch.is_running and batch.is_paused_by_maxlag %}
+  <div>
+    <small class="status status_initial">
+      {% translate 'Paused: the Wikidata servers are lagged. This batch will resume automatically.' context 'batch-summary-paused-maxlag' %}
+    </small>
+  </div>
+  {% endif %}
   <div>
     <span>
       {% translate 'ETA' context 'batch-summary-commands-eta' %}: {{ batch.eta |timeuntil|default_if_none:"N/A" }}
