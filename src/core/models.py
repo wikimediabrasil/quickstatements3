@@ -178,6 +178,37 @@ class Client:
             j = response.json()
             raise ServerError(j)
 
+    MAXLAG = 5
+    MAXLAG_MIN_WAIT = 30
+
+    def check_maxlag(self):
+        """
+        This function implements a cheap Action API request, to which we can get a status on the servers lag, because
+        Wikibase REST API seems to ignore the maxlag parameter. This is put in place to address the discussion on
+        Wikidata and on Phabricator (https://phabricator.wikimedia.org/T359602).
+
+        Returns a tuple (lagged, seconds_to_wait).
+        """
+
+        # Submit the request, and if it fails, the server has a problem, and everything should halt anyway
+        try:
+            _data = {"action": "query", "format": "json", "maxlag": self.MAXLAG}
+            _headers = {"User-Agent": "QuickStatements 3.0/<tecnologia@wmnobrasil.org>"}
+            response = requests.post(self.action_api_url, data=_data, headers=_headers, timeout=self.TIMEOUT)
+            error = response.json().get("error", {})
+        except (requests.RequestException, ValueError):
+            logger.warning("Maxlag check failed, waiting...")
+            return True, self.MAXLAG_MIN_WAIT
+
+        # Case 1: The error is not maxlag, so relay the information
+        if error.get("code") != "maxlag":
+            return False, 0
+
+        # Case 2: The error is maxlag, so log the information, and return the tuple
+        logger.info(f"maxlag: {error.get('info')}")
+        retry_after = int(response.headers.get("Retry-After", 0))
+        return True, max(retry_after, self.MAXLAG_MIN_WAIT)
+    
     # ---
     # Auth
     # ---
