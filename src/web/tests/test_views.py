@@ -1553,3 +1553,30 @@ class ViewsTest(TestCase):
         # Test as not authenticated user
         response = checks_user_report_access(None, authorized=False)
         self.assertEqual(response.status_code, 403)
+
+    @requests_mock.Mocker()
+    def test_create_csv_batch_shows_invalid_rows_as_errors(self, mocker):
+        self.login_user_and_get_token("user")
+        self.api_mocker.is_autoconfirmed(mocker)
+
+        with mock.patch("web.views.new_batch.get_default_wikibase") as get_default_wikibase:
+            get_default_wikibase.return_value = self.api_mocker.wikibase
+            response = self.client.post(
+                "/batch/new/",
+                data={
+                    "name": "CSV with bad rows",
+                    "type": "csv",
+                    "commands": "qid,Len\nfoo,hello\nQ1,Q5\nQ2,hello",
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+
+        response = self.client.get(response.url)
+        self.assertEqual(response.context["error_count"], 2)
+        self.assertEqual(response.context["initial_count"], 1)
+
+        pk = Batch.objects.last().pk
+        response = self.client.get(f"/batch/new/preview/{pk}/commands/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Invalid entity foo")
+        self.assertContains(response, "label must be a string instance")

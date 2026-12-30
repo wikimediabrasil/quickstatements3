@@ -1,6 +1,7 @@
 from django.test import TestCase
 from django.utils.timezone import localdate
 
+from core.models import BatchCommand
 from core.parsers.csv import CSVCommandParser
 
 
@@ -784,3 +785,23 @@ class TestCSVParser(TestCase):
             result,
             equivalent,
         )
+
+    def test_invalid_qid_is_an_error_command(self):
+        commands = list(CSVCommandParser().parse("qid,P31\nfoo,Q5\nQ1,Q5"))
+        self.assertEqual(
+            [c.status for c in commands],
+            [BatchCommand.STATUS_ERROR, BatchCommand.STATUS_INITIAL],
+        )
+        self.assertEqual(commands[0].message, "Invalid entity foo")
+        self.assertEqual(commands[1].index, 1)
+
+    def test_label_description_alias_and_sitelink_must_be_strings(self):
+        for header, what in [
+            ("Len", "label"),
+            ("Den", "description"),
+            ("Aen", "alias"),
+            ("Senwiki", "sitelink"),
+        ]:
+            commands = list(CSVCommandParser().parse(f"qid,{header}\nQ1,Q5"))
+            self.assertEqual(commands[0].status, BatchCommand.STATUS_ERROR)
+            self.assertEqual(commands[0].message, f"{what} must be a string instance")

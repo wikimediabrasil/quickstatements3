@@ -55,6 +55,8 @@ class CSVCommandParser(BaseParser):
                     entity_type = self.get_entity_type(qid)
                 else:
                     # Just modifying and existing one
+                    if cell_value != "LAST" and not self.is_valid_entity_id(cell_value):
+                        raise ParserException(f"Invalid entity {cell_value}")
                     qid = cell_value
                     entity_type = self.get_entity_type(qid)
 
@@ -129,6 +131,8 @@ class CSVCommandParser(BaseParser):
                         current_action = action
                         current_what = _type
                         lang = header_value[1:]
+                        if current_value["type"] != "string":
+                            raise ParserException(f"{current_what} must be a string instance")
                         current_command = {
                             "action": action,
                             "what": current_what,
@@ -193,7 +197,21 @@ class CSVCommandParser(BaseParser):
                 header = row
                 first_line = False
             else:
-                commands = self.parse_line(row, header)
+                try:
+                    commands = self.parse_line(row, header)
+                except ParserException as e:
+                    # same as the v1 parser: keep the line, marked as an error
+                    yield BatchCommand(
+                        index=index,
+                        json={},
+                        raw=row,
+                        action=BatchCommand.ACTION_CREATE,
+                        status=BatchCommand.STATUS_ERROR,
+                        message=e.message,
+                    )
+                    index += 1
+                    continue
+
                 for command in commands:
                     action = BatchCommand.ACTION_CREATE
                     operation = None
