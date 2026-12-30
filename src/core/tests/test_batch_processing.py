@@ -1,10 +1,11 @@
+from datetime import timedelta
 from unittest import mock
 
 import requests_mock
 from django.test import TestCase
 
 from core.factories import TokenFactory, UserFactory, BatchFactory
-from core.models import Batch, BatchCommand
+from core.models import Batch, BatchCommand, QsRetry
 from core.models import Client as ApiClient
 from core.parsers.v1 import V1CommandParser
 from core.tests.test_api import ApiMocker
@@ -891,6 +892,49 @@ class ProcessingTests(TestCase):
         self.assertEqual(commands[1].status, BatchCommand.STATUS_DONE)
         # was not updated because we hacked the status:
         self.assertEqual(commands[1].entity_id, "LAST")
+
+    def test_running_eta_includes_retry_after(self):
+        batch = self.parse("CREATE||CREATE||CREATE||CREATE")
+        batch.start()
+        first, second, current, _ = batch.commands()
+        response = mock.Mock(status=429, headers={"Retry-After": "10"}, url="https://example.org")
+        delay = QsRetry().get_retry_after(response)
+        # Two commands take one second each, plus the retry delay.
+        checkpoint = batch.modified + timedelta(seconds=2 + delay)
+        with mock.patch("core.models.timezone.now", return_value=checkpoint):
+            batch.commands().filter(pk__in=[first.pk, second.pk]).update(
+                status=BatchCommand.STATUS_DONE, modified=checkpoint
+            )
+            current.start()
+            self.assertEqual(batch.estimated_runtime, 12)
+            self.assertEqual(batch.eta, checkpoint + timedelta(seconds=12))
+
+        batch.commands().update(status=BatchCommand.STATUS_DONE)
+        batch.finish()
+        self.assertEqual(batch.estimated_runtime, 0)
+
+    def test_running_eta_without_progress(self):
+        batch = self.parse("CREATE||CREATE||CREATE||CREATE")
+        batch.start()
+        batch.commands().first().start()
+        checkpoint = batch.modified + timedelta(minutes=5)
+        with mock.patch("core.models.timezone.now", return_value=checkpoint):
+            self.assertEqual(batch.estimated_runtime, 3)
+
+    def test_running_eta_ignores_previous_run(self):
+        batch = self.parse("CREATE||CREATE||CREATE||CREATE")
+        batch.commands().filter(pk=batch.commands().first().pk).update(
+            status=BatchCommand.STATUS_DONE, modified=batch.modified - timedelta(days=1)
+        )
+        batch.start()
+        checkpoint = batch.modified + timedelta(seconds=10)
+        with mock.patch("core.models.timezone.now", return_value=checkpoint):
+            self.assertEqual(batch.estimated_runtime, 2)
+
+    def test_empty_batch_eta(self):
+        batch = BatchFactory(user="user", wikibase=self.api_mocker.wikibase)
+        batch.start()
+        self.assertEqual(batch.estimated_runtime, 0)
 
     @requests_mock.Mocker()
     def test_batch_estimated_runtime(self, mocker):
