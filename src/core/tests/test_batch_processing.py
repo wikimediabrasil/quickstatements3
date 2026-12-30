@@ -923,12 +923,27 @@ class ProcessingTests(TestCase):
 
     def test_running_eta_ignores_previous_run(self):
         batch = self.parse("CREATE||CREATE||CREATE||CREATE")
-        batch.commands().filter(pk=batch.commands().first().pk).update(
-            status=BatchCommand.STATUS_DONE, modified=batch.modified - timedelta(days=1)
-        )
         batch.start()
-        checkpoint = batch.modified + timedelta(seconds=10)
-        with mock.patch("core.models.timezone.now", return_value=checkpoint):
+        first, second, _, _ = batch.commands()
+        batch.commands().filter(pk=first.pk).update(status=BatchCommand.STATUS_DONE)
+        batch.stop()
+        self.assertIsNone(batch.estimated_runtime)
+        batch.restart()
+        restart = batch.modified + timedelta(days=1)
+        with mock.patch("core.models.timezone.now", return_value=restart):
+            batch.start()
+        with mock.patch("core.models.timezone.now", return_value=restart + timedelta(seconds=10)):
+            self.assertEqual(batch.estimated_runtime, 2)
+            second.error_with_message("Synthetic failure")
+            batch.refresh_from_db()
+            self.assertEqual(batch.modified, restart)
+            self.assertEqual(batch.estimated_runtime, 20)
+
+    def test_running_eta_with_zero_elapsed_time(self):
+        batch = self.parse("CREATE||CREATE||CREATE||CREATE")
+        batch.start()
+        with mock.patch("core.models.timezone.now", return_value=batch.modified):
+            batch.commands().first().error_with_message("Synthetic failure")
             self.assertEqual(batch.estimated_runtime, 2)
 
     def test_empty_batch_eta(self):
