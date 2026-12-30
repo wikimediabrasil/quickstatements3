@@ -735,20 +735,22 @@ class Batch(models.Model):
 
     @property
     def eta(self):
-        if self.estimated_runtime is None:
+        total = self.estimated_runtime_total
+        if total is None:
             return None
-        return timezone.now() + timedelta(seconds=self.estimated_runtime_total)
+        return timezone.now() + timedelta(seconds=total)
 
     @property
     def estimated_runtime_total(self):
         """
         Estimated time in seconds to finish adding times for previous batches of this user
         """
-        if self.estimated_runtime is None:
+        runtime = self.estimated_runtime
+        if runtime is None:
             return None
         previous = self.previous_batches_to_run()
         previous_runtimes = sum([b.estimated_runtime or 0 for b in previous])
-        return self.estimated_runtime + previous_runtimes
+        return runtime + previous_runtimes
 
     @property
     def estimated_runtime(self):
@@ -758,15 +760,25 @@ class Batch(models.Model):
         if self.status in [Batch.STATUS_STOPPED, Batch.STATUS_BLOCKED]:
             return None
 
-        # We will calculate the ETA by averaging how many requests we
-        # can make per second, divided by the total number of commands
-        # this user has on the queue.
-        RATE_LIMIT_PER_MINUTE = 90
-        MAX_REQUESTS_PER_SECOND = RATE_LIMIT_PER_MINUTE / 60
+        # Batch.start() updates modified. Exclude work completed before a restart.
+        remaining = Q(status__in=[BatchCommand.STATUS_INITIAL, BatchCommand.STATUS_RUNNING])
+        processed = Q(
+            status__in=[BatchCommand.STATUS_DONE, BatchCommand.STATUS_ERROR],
+            modified__gte=self.modified,
+        )
+        counts = self.commands().aggregate(
+            remaining=Count("pk", filter=remaining),
+            processed=Count("pk", filter=processed),
+        )
+        # Until we observe progress, assume 90 commands per minute.
+        seconds_per_command = 60 / 90
+        if self.is_running and counts["processed"]:
+            # Wall time includes HTTP retries and Retry-After sleeps.
+            elapsed = (timezone.now() - self.modified).total_seconds()
+            if elapsed > 0:
+                seconds_per_command = elapsed / counts["processed"]
 
-        total_pending = self.commands().filter(status=BatchCommand.STATUS_INITIAL).count()
-
-        return math.ceil(total_pending / MAX_REQUESTS_PER_SECOND)
+        return math.ceil(counts["remaining"] * seconds_per_command)
 
     # ------
     # REPORT
